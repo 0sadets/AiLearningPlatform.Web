@@ -2,9 +2,12 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AxiosError } from "axios";
 import { login } from "../api/authApi";
+import { useUser } from "../context/UserContext";
+import api from "../api/axiosInstance";
 import { Link } from "react-router-dom";
 function LoginPage() {
   const navigate = useNavigate();
+  const { setCurrentUser } = useUser();
   const [searchParams] = useSearchParams();
   const requestedReturnUrl = searchParams.get("returnUrl");
   const returnUrl =
@@ -32,6 +35,17 @@ function LoginPage() {
       });
 
       localStorage.setItem("token", response.token);
+
+      try {
+        const { data: profile } =
+          await api.get<NonNullable<ReturnType<typeof useUser>["currentUser"]>>(
+            "/api/auth/me",
+          );
+
+        setCurrentUser(profile);
+      } catch {
+        setCurrentUser(null);
+      }
 
       navigate(returnUrl, { replace: true });
     } catch (error) {
@@ -106,7 +120,9 @@ function LoginPage() {
 
           <p className="auth-footer">
             Ще немає облікового запису?{" "}
-            <Link to={`/register?returnUrl=${encodeURIComponent(returnUrl)}`}>Зареєструватися</Link>
+            <Link to={`/register?returnUrl=${encodeURIComponent(returnUrl)}`}>
+              Зареєструватися
+            </Link>
           </p>
         </div>
       </div>
