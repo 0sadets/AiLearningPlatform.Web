@@ -891,7 +891,7 @@ function AiGenerationPanel({
               <p>
                 {job?.cancellationRequested
                   ? "Очікуємо підтвердження скасування..."
-                  : "Прогрес показує частку прийнятих питань, а не залишок часу."}
+                  : "Прогрес показує кількість готових питань, що пройшли перевірку, а не час до завершення."}
               </p>
             </div>
 
@@ -901,7 +901,21 @@ function AiGenerationPanel({
           </div>
 
           <div className="ai-generation-progress-heading">
-            <span>Прийнято {job?.generatedQuestionsCount ?? 0} питань</span>
+            <span>
+              {!job
+                ? "Отримуємо стан генерації..."
+                : job.status === "Pending"
+                  ? "Очікуємо початку генерації..."
+                  : job.status === "Processing" &&
+                      job.generatedQuestionsCount === 0
+                    ? job.totalBatches === 0
+                      ? "Підготовка та аналіз матеріалів..."
+                      : "Генеруємо та перевіряємо питання..."
+                    : job.status === "Failed" &&
+                        job.generatedQuestionsCount === 0
+                      ? "Питання не згенеровано"
+                      : `Згенеровано ${job.generatedQuestionsCount} із ${job.requestedQuestionsCount} питань`}
+            </span>
 
             <strong>{job?.progressPercentage ?? 0}%</strong>
           </div>
