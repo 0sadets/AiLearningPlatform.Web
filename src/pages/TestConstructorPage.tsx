@@ -14,7 +14,14 @@ import {
   Send,
   Trash2,
   AlertCircle,
+  Download,
+  FileUp,
 } from "lucide-react";
+
+import TestQuestionsImportModal from "../components/tests/TestQuestionsImportModal";
+import TestQuestionsExportModal from "../components/tests/TestQuestionsExportModal";
+
+import { getQuestionFingerprint } from "../utils/questionImportDraft";
 
 import axios from "axios";
 
@@ -150,7 +157,6 @@ const methodOptions = [
   {
     value: "import",
     label: "Імпорт із файлу",
-    disabled: true,
   },
 ];
 
@@ -267,6 +273,9 @@ function TestConstructorPage({ mode }: Props) {
 
   const [creationMethod, setCreationMethod] = useState("manual");
   const [questions, setQuestions] = useState<QuestionDraft[]>([]);
+
+  const [isImportModalOpen, setImportModalOpen] = useState(false);
+  const [isExportModalOpen, setExportModalOpen] = useState(false);
 
   const [settingsErrors, setSettingsErrors] = useState<TestSettingsErrors>({});
 
@@ -736,6 +745,7 @@ function TestConstructorPage({ mode }: Props) {
     setQuestions((current) => [...current, next]);
     setExpandedKey(next.key);
   }
+
   function handleImportAiQuestions(
     jobId: string,
     result: AiGenerationResultDto,
@@ -781,6 +791,76 @@ function TestConstructorPage({ mode }: Props) {
     if (newQuestions.length > 0) {
       setExpandedKey(newQuestions[0].key);
     }
+  }
+
+  function handleImportFileQuestions(incoming: QuestionDraft[]): {
+    added: number;
+    duplicates: number;
+  } {
+    if (locked || isProcessing) {
+      return { added: 0, duplicates: 0 };
+    }
+
+    const fingerprints = new Set(questions.map(getQuestionFingerprint));
+
+    const newQuestions: QuestionDraft[] = [];
+
+    let duplicates = 0;
+
+    for (const question of incoming) {
+      const fingerprint = getQuestionFingerprint(question);
+
+      if (fingerprints.has(fingerprint)) {
+        duplicates++;
+        continue;
+      }
+
+      fingerprints.add(fingerprint);
+      newQuestions.push(question);
+    }
+
+    if (newQuestions.length === 0) {
+      return { added: 0, duplicates };
+    }
+
+    const updatedQuestions = [...questions, ...newQuestions];
+
+    if (draftStorageKey) {
+      saveConstructorDraft(draftStorageKey, {
+        settings,
+        questions: updatedQuestions,
+        creationMethod,
+        importedJobIds,
+      });
+    }
+
+    setQuestions(updatedQuestions);
+
+    if (validationSubmitted) {
+      setQuestionErrors(
+        Object.fromEntries(
+          updatedQuestions.map((question) => [
+            question.key,
+            getQuestionDraftErrors(question),
+          ]),
+        ),
+      );
+    }
+
+    setExpandedKey(newQuestions[0].key);
+    setScrollToQuestionKey(newQuestions[0].key);
+
+    showToast(
+      duplicates > 0
+        ? `Додано ${newQuestions.length} питань. Пропущено дублікатів: ${duplicates}.`
+        : `Додано ${newQuestions.length} питань до чернетки.`,
+      "success",
+    );
+
+    return {
+      added: newQuestions.length,
+      duplicates,
+    };
   }
 
   async function handleSuggestKnowledgeConcepts() {
@@ -1620,6 +1700,42 @@ function TestConstructorPage({ mode }: Props) {
             ariaLabel="Спосіб створення тесту"
             disabled={locked || isProcessing}
           />
+
+          {creationMethod === "import" && !locked && courseId && (
+            <div className="test-transfer-entry">
+              <div>
+                <h3>Імпорт питань із файлу</h3>
+                <p>
+                  Завантажте Excel, Moodle GIFT або Moodle XML. Питання будуть
+                  додані до поточної чернетки без видалення вже створених.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="test-btn test-btn--primary"
+                disabled={isProcessing}
+                onClick={() => setImportModalOpen(true)}
+              >
+                <FileUp size={17} />
+                Імпортувати питання
+              </button>
+            </div>
+          )}
+
+          {mode === "edit" && test && (
+            <div className="test-transfer-export-entry">
+              <button
+                type="button"
+                className="test-btn test-btn--secondary"
+                disabled={isProcessing}
+                onClick={() => setExportModalOpen(true)}
+              >
+                <Download size={17} />
+                Експортувати питання
+              </button>
+            </div>
+          )}
         </section>
 
         {creationMethod === "ai" && courseId && !locked && draftStorageKey && (
@@ -1991,6 +2107,22 @@ function TestConstructorPage({ mode }: Props) {
           </div>
         </div>
       </form>
+
+      {isImportModalOpen && courseId && !locked && (
+        <TestQuestionsImportModal
+          courseId={courseId}
+          onClose={() => setImportModalOpen(false)}
+          onAdd={handleImportFileQuestions}
+        />
+      )}
+
+      {isExportModalOpen && test && (
+        <TestQuestionsExportModal
+          testId={test.id}
+          isDirty={isDirty}
+          onClose={() => setExportModalOpen(false)}
+        />
+      )}
 
       {pendingAction && confirmation && (
         <TestConfirmModal
