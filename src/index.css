@@ -47,13 +47,17 @@ a {
 }
 
 .auth-side {
-  background:
+background:
     linear-gradient(
       135deg,
-      #4f46e5,
-      #6366f1
-    );
+      rgba(67, 56, 202, 0.72),
+      rgba(79, 70, 229, 0.5)
+    ),
+    url("/images/ed5.jpg");
 
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
   display: flex;
   align-items: center;
   justify-content: center;
